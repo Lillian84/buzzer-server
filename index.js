@@ -56,6 +56,13 @@ io.on('connection', (socket) => {
     socket.emit('rooms-list', nearby);
   });
 
+  socket.on('check-room', (code, callback) => {
+    const upperCode = (code || '').toUpperCase();
+    const room = rooms.get(upperCode);
+    const exists = !!room && room.state === 'waiting';
+    if (typeof callback === 'function') callback({ exists });
+  });
+
   socket.on('create-room', ({ playerName }) => {
     const code = makeRoomCode();
     const player = { id: socket.id, name: playerName, score: 0, isHost: true };
@@ -66,7 +73,7 @@ io.on('connection', (socket) => {
       players: [player],
       state: 'waiting',
       subnet,
-      settings: { usePoints: true, pointsPerBuzz: 1 },
+      settings: { competitive: true, pointsPerBuzz: 1 },
       currentBuzz: null,
       buzzQueue: [],
     };
@@ -93,13 +100,13 @@ io.on('connection', (socket) => {
     console.log(`${playerName} joined room ${upperCode}`);
   });
 
-  socket.on('start-game', ({ usePoints, pointsPerBuzz }) => {
+  socket.on('start-game', ({ competitive, pointsPerBuzz }) => {
     const room = getRoom(socket);
     if (!room || room.hostId !== socket.id) return;
     room.state = 'playing';
     room.settings = {
-      usePoints: !!usePoints,
-      pointsPerBuzz: usePoints ? Math.max(1, parseInt(pointsPerBuzz, 10) || 1) : 0,
+      competitive: !!competitive,
+      pointsPerBuzz: competitive ? Math.max(1, parseInt(pointsPerBuzz, 10) || 1) : 0,
     };
     io.to(room.code).emit('game-started', { settings: room.settings });
     console.log(`Game started in room ${room.code}`);
@@ -131,7 +138,7 @@ io.on('connection', (socket) => {
   socket.on('award-point', () => {
     const room = getRoom(socket);
     if (!room || room.hostId !== socket.id || !room.currentBuzz) return;
-    if (room.settings.usePoints) {
+    if (room.settings.competitive) {
       const player = room.players.find((p) => p.id === room.currentBuzz.playerId);
       if (player) player.score += room.settings.pointsPerBuzz;
     }
