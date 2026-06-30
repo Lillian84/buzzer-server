@@ -73,7 +73,7 @@ io.on('connection', (socket) => {
       players: [player],
       state: 'waiting',
       subnet,
-      settings: { competitive: true, pointsPerBuzz: 1 },
+      settings: { competitive: true, pointsEnabled: true, pointsPerBuzz: 1 },
       currentBuzz: null,
       buzzQueue: [],
     };
@@ -100,13 +100,15 @@ io.on('connection', (socket) => {
     console.log(`${playerName} joined room ${upperCode}`);
   });
 
-  socket.on('start-game', ({ competitive, pointsPerBuzz }) => {
+  socket.on('start-game', ({ competitive, pointsEnabled, pointsPerBuzz }) => {
     const room = getRoom(socket);
     if (!room || room.hostId !== socket.id) return;
     room.state = 'playing';
+    const enabled = competitive && pointsEnabled;
     room.settings = {
       competitive: !!competitive,
-      pointsPerBuzz: competitive ? Math.max(1, parseInt(pointsPerBuzz, 10) || 1) : 0,
+      pointsEnabled: !!enabled,
+      pointsPerBuzz: enabled ? Math.max(1, parseInt(pointsPerBuzz, 10) || 1) : 1,
     };
     io.to(room.code).emit('game-started', { settings: room.settings });
     console.log(`Game started in room ${room.code}`);
@@ -140,7 +142,7 @@ io.on('connection', (socket) => {
     if (!room || room.hostId !== socket.id || !room.currentBuzz) return;
     if (room.settings.competitive) {
       const player = room.players.find((p) => p.id === room.currentBuzz.playerId);
-      if (player) player.score += room.settings.pointsPerBuzz;
+      if (player) player.score += room.settings.pointsPerBuzz; // defaults to 1 when points display is disabled
     }
     const buzz = room.currentBuzz;
     room.currentBuzz = null;
